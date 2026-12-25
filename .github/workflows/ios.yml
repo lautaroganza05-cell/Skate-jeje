@@ -1,0 +1,39 @@
+name: Crear IPA
+on:
+  workflow_dispatch:
+jobs:
+  ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preparar Capacitor
+        run: |
+          mkdir -p www && cp index.html www/
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/ios@8
+          npm install -D @capacitor/cli@8
+          npx cap init "Rocket Skate" com.rocketskate.juego --web-dir=www
+          npx cap add ios
+          npx cap sync ios
+          P=ios/App/App/Info.plist
+          for K in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
+            /usr/libexec/PlistBuddy -c "Delete :$K" $P || true
+            /usr/libexec/PlistBuddy -c "Add :$K array" $P
+            /usr/libexec/PlistBuddy -c "Add :$K: string UIInterfaceOrientationLandscapeLeft" $P
+            /usr/libexec/PlistBuddy -c "Add :$K: string UIInterfaceOrientationLandscapeRight" $P
+          done
+          /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" $P || true
+      - name: Compilar sin firma
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r RocketSkate.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RocketSkate-ipa
+          path: RocketSkate.ipa
