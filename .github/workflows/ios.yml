@@ -1,6 +1,7 @@
 name: Crear IPA
 on:
   workflow_dispatch:
+  push:
 jobs:
   ipa:
     runs-on: macos-26
